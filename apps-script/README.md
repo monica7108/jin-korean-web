@@ -1,6 +1,6 @@
-# 진 국어 연구소 상담창구 — Google Sheets 연동 (Apps Script + clasp)
+# 진 국어 연구소 상담창구 — Google Sheets 자동 저장 & Gmail 실시간 알림 (Apps Script + clasp)
 
-웹사이트 하단 상담창구(`#reserve`)에 입력된 상담 신청 데이터를 Google Sheets에 자동으로 기록하는 Google Apps Script 프로젝트입니다.
+웹사이트 하단 상담창구(`#reserve`)에 입력된 상담 신청 데이터를 Google Sheets에 자동으로 기록하고, 동시에 원장님 Gmail(`monica7108@gmail.com`)로 즉시 알림 메일을 발송하는 Google Apps Script 프로젝트입니다.
 
 ## 연동 리소스 정보
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Menu, X, ArrowRight } from 'lucide-react';
+import { Menu, X, ArrowRight, MessageCircle, Phone } from 'lucide-react';
+import { CONTACT_INFO } from '../data/funnelData';
 
 interface NavbarProps {
   onNavigateReserve: () => void;
@@ -7,10 +8,10 @@ interface NavbarProps {
 
 const NAV_LINKS = [
   { href: '#problem', label: '연구소 철학' },
-  { href: '#method', label: '3단계 연구 체계' },
+  { href: '#method', label: '차별화된 수업' },
+  { href: '#curriculum', label: '중등·고등 과정' },
   { href: '#diagnostic', label: '30초 자가진단' },
-  { href: '#curriculum', label: '수업 과정' },
-  { href: '#reviews', label: '성적 변화' },
+  { href: '#reviews', label: '재원생 후기' },
   { href: '#faq', label: '자주 묻는 질문' },
 ];
 
@@ -32,7 +33,7 @@ export default function Navbar({ onNavigateReserve }: NavbarProps) {
           />
         </a>
 
-        <nav className="hidden items-center gap-7 lg:flex" aria-label="주요 메뉴">
+        <nav className="hidden items-center gap-6 lg:flex" aria-label="주요 메뉴">
           {NAV_LINKS.map((item) => (
             <a
               key={item.href}
@@ -44,19 +45,21 @@ export default function Navbar({ onNavigateReserve }: NavbarProps) {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-3 lg:flex">
+        <div className="hidden items-center gap-2.5 lg:flex">
           <a
-            href="#diagnostic"
-            className="rounded-xl border border-brand-line bg-white px-4 py-2.5 text-sm font-bold text-brand-ink transition-all hover:border-brand-ink/40 hover:bg-brand-paper-warm"
+            href={CONTACT_INFO.phoneHref}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-brand-line bg-white px-3.5 py-2.5 text-sm font-bold text-brand-ink tabular-nums transition-all hover:border-brand-ink/40 hover:bg-brand-paper-warm"
           >
-            자가진단
+            <Phone className="h-3.5 w-3.5 text-brand-crimson" />
+            {CONTACT_INFO.phone}
           </a>
           <button
             type="button"
             onClick={onNavigateReserve}
             className="inline-flex items-center gap-1.5 rounded-xl bg-brand-crimson px-5 py-2.5 text-sm font-bold text-white shadow-cta transition-all hover:bg-brand-crimson-hover active:scale-[0.98]"
           >
-            무료 진단 예약
+            <MessageCircle className="h-4 w-4 text-brand-yellow" />
+            상담예약 신청
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
@@ -88,11 +91,12 @@ export default function Navbar({ onNavigateReserve }: NavbarProps) {
           </nav>
           <div className="mt-4 grid grid-cols-2 gap-2.5">
             <a
-              href="#diagnostic"
+              href={CONTACT_INFO.phoneHref}
               onClick={() => setMobileOpen(false)}
-              className="flex items-center justify-center rounded-xl border border-brand-ink/20 bg-brand-paper py-3 text-sm font-bold text-brand-ink"
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-ink/20 bg-brand-paper py-3 text-sm font-bold text-brand-ink tabular-nums"
             >
-              30초 자가진단
+              <Phone className="h-4 w-4 text-brand-crimson" />
+              전화 문의
             </a>
             <button
               type="button"
@@ -100,10 +104,10 @@ export default function Navbar({ onNavigateReserve }: NavbarProps) {
                 setMobileOpen(false);
                 onNavigateReserve();
               }}
-              className="flex items-center justify-center gap-1 rounded-xl bg-brand-crimson py-3 text-sm font-bold text-white"
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-brand-crimson py-3 text-sm font-bold text-white"
             >
-              무료 진단 예약
-              <ArrowRight className="h-4 w-4" />
+              <MessageCircle className="h-4 w-4 text-brand-yellow" />
+              상담예약 신청
             </button>
           </div>
         </div>

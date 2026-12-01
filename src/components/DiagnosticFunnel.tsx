@@ -1,7 +1,15 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle2, RotateCcw, Sparkles } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  MessageCircle,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
 import {
   buildDiagnosticResult,
+  CONTACT_INFO,
   DIAGNOSTIC_QUESTIONS,
   type DiagnosticResult,
 } from '../data/funnelData';
@@ -66,11 +74,11 @@ export default function DiagnosticFunnel({ onApplyResult }: DiagnosticFunnelProp
             30초 무료 국어 약점 자가진단
           </span>
           <h2 className="mt-4 text-2xl font-black leading-tight text-white sm:text-4xl">
-            4개의 질문으로 우리 아이의
-            <br className="sm:hidden" /> 국어 성적 정체 원인을 진단해 보세요.
+            4개의 질문으로 우리 아이에게 꼭 맞는
+            <br className="sm:hidden" /> 국어 학습법을 확인해 보세요.
           </h2>
           <p className="mt-3 text-sm text-white/70 sm:text-base">
-            진단을 마치면 맞춤 학습 처방과 추천 반을 바로 확인하고, 상담 신청서에 자동 연동할 수 있습니다.
+            진단을 마치면 결과가 상담창구에 자동 반영되며, 접수 후 카카오톡 『{CONTACT_INFO.kakaoRoomName}』로 연결됩니다.
           </p>
         </div>
 
@@ -80,7 +88,7 @@ export default function DiagnosticFunnel({ onApplyResult }: DiagnosticFunnelProp
           <div className="border-b border-brand-line bg-brand-paper px-6 py-4 sm:px-8">
             <div className="flex items-center justify-between text-xs font-extrabold sm:text-sm">
               <span className="text-brand-crimson">
-                {result ? '진단 분석 완료' : currentQuestion.stepLabel}
+                {result ? '맞춤 진단 완료' : currentQuestion.stepLabel}
               </span>
               <span className="tabular-nums text-brand-muted">
                 {result
@@ -165,7 +173,7 @@ export default function DiagnosticFunnel({ onApplyResult }: DiagnosticFunnelProp
                     {result.typeTitle}
                   </h3>
                   <p className="mt-2 text-xs font-bold text-brand-ink-soft sm:text-sm">
-                    {result.gradeLabel} · 취약 영역: {result.weakAreaLabel} · 목표: {result.goalLabel}
+                    {result.gradeLabel} · 보완 영역: {result.weakAreaLabel} · 목표: {result.goalLabel}
                   </p>
                 </div>
                 <img
@@ -183,7 +191,7 @@ export default function DiagnosticFunnel({ onApplyResult }: DiagnosticFunnelProp
               <div className="mt-6 rounded-2xl border border-brand-line bg-brand-paper p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-black text-brand-ink sm:text-base">
-                    진 국어 연구소 3대 핵심 처방
+                    진 국어 연구소 맞춤 학습 처방
                   </p>
                   <span className="rounded-lg bg-brand-ink px-3 py-1 text-xs font-bold text-brand-yellow">
                     추천 과정: {result.recommendedTrack}
@@ -199,14 +207,15 @@ export default function DiagnosticFunnel({ onApplyResult }: DiagnosticFunnelProp
                 </ul>
               </div>
 
-              {/* 퍼널 다음 단계 전환 버튼 */}
+              {/* 상담창구 연동 버튼 */}
               <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <button
                   type="button"
                   onClick={() => onApplyResult(result)}
                   className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-crimson px-6 py-4 text-base font-extrabold text-white shadow-cta transition-all hover:bg-brand-crimson-hover active:scale-[0.98]"
                 >
-                  이 진단 결과로 무료 입학 상담 예약하기
+                  <MessageCircle className="h-5 w-5 text-brand-yellow" />
+                  이 진단 결과로 상담예약 신청하기
                   <ArrowRight className="h-5 w-5" />
                 </button>
                 <button

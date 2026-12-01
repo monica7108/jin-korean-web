@@ -2,8 +2,8 @@ import { useState } from 'react';
 import Navbar from './components/Navbar';
 import HeroSection from './components/HeroSection';
 import ProblemAndMethod from './components/ProblemAndMethod';
-import DiagnosticFunnel from './components/DiagnosticFunnel';
 import CurriculumSection from './components/CurriculumSection';
+import DiagnosticFunnel from './components/DiagnosticFunnel';
 import ProofAndFaq from './components/ProofAndFaq';
 import ConsultationForm from './components/ConsultationForm';
 import Footer from './components/Footer';
@@ -40,8 +40,8 @@ export default function App() {
           onNavigateReserve={() => scrollToSection('reserve')}
         />
         <ProblemAndMethod />
-        <DiagnosticFunnel onApplyResult={handleApplyDiagnosticResult} />
         <CurriculumSection onSelectTrackForConsult={handleSelectTrackForConsult} />
+        <DiagnosticFunnel onApplyResult={handleApplyDiagnosticResult} />
         <ProofAndFaq />
         <ConsultationForm
           diagnosticResult={diagnosticResult}

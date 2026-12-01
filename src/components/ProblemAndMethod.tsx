@@ -1,13 +1,18 @@
-import { AlertCircle, BookOpenCheck, Check, Compass, Microscope } from 'lucide-react';
-import { METHOD_STEPS, PROBLEM_CASES, TRUST_METRICS } from '../data/funnelData';
+import { AlertCircle, BookOpenCheck, Check, Compass, Sparkles } from 'lucide-react';
+import {
+  LEARNING_METHODS,
+  METHOD_STEPS,
+  PROBLEM_CASES,
+  TRUST_METRICS,
+} from '../data/funnelData';
 
-const METHOD_ICONS = [Microscope, Compass, BookOpenCheck];
+const METHOD_ICONS = [BookOpenCheck, Compass, Sparkles];
 
 export default function ProblemAndMethod() {
   return (
     <>
-      {/* 신뢰 지표 띠 (먹색 배경) */}
-      <section className="bg-brand-ink py-10 text-white sm:py-12" aria-label="진 국어 연구소 핵심 지표">
+      {/* 핵심 시스템 지표 띠 (먹색 배경) */}
+      <section className="bg-brand-ink py-10 text-white sm:py-12" aria-label="진 국어 연구소 핵심 시스템">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 gap-6 sm:gap-8 lg:grid-cols-4">
             {TRUST_METRICS.map((metric) => (
@@ -15,7 +20,7 @@ export default function ProblemAndMethod() {
                 key={metric.label}
                 className="border-l-2 border-brand-yellow/80 pl-4 sm:pl-5"
               >
-                <p className="tabular-nums text-2xl font-black tracking-tight text-brand-yellow sm:text-3xl">
+                <p className="text-xl font-black tracking-tight text-brand-yellow sm:text-2xl">
                   {metric.value}
                 </p>
                 <p className="mt-1 text-sm font-bold text-white sm:text-base">{metric.label}</p>
@@ -26,20 +31,21 @@ export default function ProblemAndMethod() {
         </div>
       </section>
 
-      {/* 공감 & 문제 제기 섹션 */}
+      {/* 연구소 철학: 국어 공부는 모든 공부의 시작 */}
       <section id="problem" className="scroll-mt-20 bg-white py-16 sm:py-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
             <span className="inline-block rounded-full bg-brand-crimson-soft px-4 py-1.5 text-xs font-extrabold text-brand-crimson sm:text-sm">
-              왜 열심히 해도 국어 점수는 제자리일까요?
+              국어 공부는 모든 공부의 시작
             </span>
             <h2 className="mt-4 text-2xl font-black leading-tight text-brand-ink sm:text-4xl">
-              우리 아이가 겪고 있는 국어 고민,
+              열심히 해도 성적이 잘 오르지 않는다면,
               <br />
-              혹시 이 세 가지 중 하나인가요?
+              <span className="text-brand-crimson">국어 능력에 해답</span>이 있습니다.
             </h2>
             <p className="mt-4 text-base leading-relaxed text-brand-muted">
-              단순히 문제 양을 늘리는 공부법으로는 시험장에서의 습관이 바뀌지 않습니다.
+              국어를 잘 하는 학생은 <strong className="font-bold text-brand-ink">생각하는 힘</strong>이
+              다르기 때문입니다. 우리 아이가 아래 고민을 겪고 있지 않나요?
             </p>
           </div>
 
@@ -61,7 +67,7 @@ export default function ProblemAndMethod() {
                 </div>
 
                 <div className="mt-6 rounded-2xl border border-brand-crimson/15 bg-white p-4">
-                  <p className="text-xs font-extrabold text-brand-crimson">진짜 원인 분석</p>
+                  <p className="text-xs font-extrabold text-brand-crimson">진 국어 연구소의 해답</p>
                   <p className="mt-1.5 text-sm font-semibold leading-relaxed text-brand-ink-soft">
                     {item.rootCause}
                   </p>
@@ -70,37 +76,57 @@ export default function ProblemAndMethod() {
             ))}
           </div>
 
-          {/* 핵심 전환 문구 띠 */}
-          <div className="mt-12 rounded-3xl bg-brand-yellow px-6 py-7 text-center shadow-card sm:px-10 sm:py-8">
-            <p className="text-lg font-black leading-snug text-brand-ink sm:text-2xl">
-              &ldquo;문제는 공부량이 부족해서가 아니라, 글을 읽는{' '}
-              <span className="underline decoration-brand-crimson decoration-4 underline-offset-4">
-                객관적인 기준
+          {/* 진짜 국어를 연구하는 진 국어 연구소만의 3대 학습방법 배너 */}
+          <div className="mt-12 overflow-hidden rounded-3xl border-2 border-brand-ink bg-brand-yellow p-6 shadow-card sm:p-9">
+            <div className="text-center">
+              <span className="inline-block rounded-full bg-brand-ink px-4 py-1 text-xs font-extrabold text-brand-yellow">
+                진짜 국어를 연구하는
               </span>
-              이 없기 때문입니다.&rdquo;
-            </p>
+              <h3 className="mt-3 text-xl font-black text-brand-ink sm:text-2xl">
+                진 국어 연구소만의 3대 맞춤 학습방법
+              </h3>
+            </div>
+
+            <div className="mt-7 grid gap-4 md:grid-cols-3">
+              {LEARNING_METHODS.map((item) => (
+                <div
+                  key={item.step}
+                  className="rounded-2xl border border-brand-ink/15 bg-white p-5 shadow-sm"
+                >
+                  <span className="inline-block rounded-lg bg-brand-crimson-soft px-2.5 py-1 text-xs font-extrabold text-brand-crimson">
+                    {item.step}
+                  </span>
+                  <p className="mt-3 text-base font-black leading-snug text-brand-ink sm:text-lg">
+                    {item.title}
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-brand-muted sm:text-sm">
+                    {item.desc}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 진 국어 연구소 3단계 연구 체계 */}
+      {/* 진 국어 연구소는 이렇게 다릅니다! 3대 영역 핵심 수업 */}
       <section id="method" className="scroll-mt-20 bg-brand-paper py-16 sm:py-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-2 rounded-full border border-brand-line bg-white px-4 py-1.5 text-xs font-extrabold text-brand-crimson sm:text-sm">
                 <img src="/assets/symbol-bold-default.svg" alt="" aria-hidden="true" className="h-3.5 w-auto" />
-                진 국어 연구소 3단계 연구 체계
+                &ldquo;진 국어 연구소는 이렇게 다릅니다!&rdquo;
               </span>
               <h2 className="mt-4 text-2xl font-black leading-tight text-brand-ink sm:text-4xl">
-                돋보기로 지문을 해부하듯,
+                문학 기본기부터 비문학 구조분석,
                 <br />
-                진단부터 오답 교정까지 빈틈없이 설계합니다.
+                원리 중심 문법까지 빈틈없이 완성합니다.
               </h2>
             </div>
             <p className="max-w-md text-sm leading-relaxed text-brand-muted sm:text-base">
-              진 국어 연구소의 심볼인 &lsquo;책과 돋보기&rsquo;처럼, 텍스트의 본질을 정밀하게
-              들여다보는 3단계 훈련이 흔들리지 않는 1등급을 만듭니다.
+              일반 학원의 일방적 진도 나가기가 아닙니다. 학생 눈높이에 맞춰 이해될 때까지
+              차근차근 설명하고, 오답 선지를 끝까지 함께 짚어줍니다.
             </p>
           </div>
 
@@ -123,7 +149,9 @@ export default function ProblemAndMethod() {
                     </div>
 
                     <h3 className="mt-5 text-xl font-black text-brand-ink sm:text-2xl">{step.title}</h3>
-                    <p className="mt-1 text-sm font-bold text-brand-crimson">{step.subtitle}</p>
+                    <p className="mt-1.5 text-sm font-bold leading-snug text-brand-crimson">
+                      {step.subtitle}
+                    </p>
                     <p className="mt-4 text-sm leading-relaxed text-brand-muted">{step.description}</p>
                   </div>
 

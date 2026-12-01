@@ -1,14 +1,28 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, Clock, Gift, MapPin, Phone, ShieldCheck, Sparkles } from 'lucide-react';
-import type { DiagnosticResult } from '../data/funnelData';
+import {
+  ArrowUpRight,
+  CheckCircle2,
+  Clock,
+  Gift,
+  Loader2,
+  MessageCircle,
+  Phone,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
+import { CONTACT_INFO, type DiagnosticResult } from '../data/funnelData';
 
 interface ConsultationFormProps {
   diagnosticResult: DiagnosticResult | null;
   selectedTrackLabel: string | null;
 }
 
-const GRADE_OPTIONS = ['예비 중등 ~ 중3', '고등학교 1학년', '고등학교 2학년', '고3 · 수험생'];
-const METHOD_OPTIONS = ['방문 정밀 진단 + 일대일 상담', '전화 심층 상담', '카카오톡 · 문자 안내 먼저 받기'];
+const GRADE_OPTIONS = ['중학교 1 ~ 3학년', '고등학교 1학년', '고등학교 2학년', '고3 · 수험생'];
+const METHOD_OPTIONS = [
+  `방문 상담 (${CONTACT_INFO.visitHours})`,
+  '카카오톡 채팅 상담',
+  '전화 맞춤 상담',
+];
 
 export default function ConsultationForm({
   diagnosticResult,
@@ -20,16 +34,20 @@ export default function ConsultationForm({
   const [consultMethod, setConsultMethod] = useState(METHOD_OPTIONS[0]);
   const [memo, setMemo] = useState('');
   const [agreed, setAgreed] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [submittedCode, setSubmittedCode] = useState<string | null>(null);
+  const [submittedReceipt, setSubmittedReceipt] = useState<{
+    code: string;
+    savedToSheet: boolean;
+  } | null>(null);
 
   useEffect(() => {
     if (diagnosticResult) {
       setGrade(diagnosticResult.gradeLabel);
       setMemo(
-        `[30초 자가진단 연동] 유형: ${diagnosticResult.typeTitle} / 취약 영역: ${diagnosticResult.weakAreaLabel} / 추천 과정: ${diagnosticResult.recommendedTrack}`
+        `[자가진단 결과] ${diagnosticResult.typeTitle} / 보완 영역: ${diagnosticResult.weakAreaLabel} / 추천 과정: ${diagnosticResult.recommendedTrack}`
       );
-      setSubmittedCode(null);
+      setSubmittedReceipt(null);
     }
   }, [diagnosticResult]);
 
@@ -38,9 +56,9 @@ export default function ConsultationForm({
       setMemo((prev) =>
         prev.includes(selectedTrackLabel)
           ? prev
-          : `[관심 과정] ${selectedTrackLabel} 시간표 및 입학 진단 문의`
+          : `[관심 과정] ${selectedTrackLabel} 수업 및 맞춤 학습 상담 문의`
       );
-      setSubmittedCode(null);
+      setSubmittedReceipt(null);
     }
   }, [selectedTrackLabel]);
 
@@ -51,8 +69,23 @@ export default function ConsultationForm({
     return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const buildKakaoSummaryMessage = (receiptCode?: string) =>
+    [
+      '안녕하세요! 진국어연구소 상담예약 신청드립니다.',
+      receiptCode ? `· 접수번호: ${receiptCode}` : '',
+      `· 성함: ${name.trim()}`,
+      `· 연락처: ${phone.trim()}`,
+      `· 학생 학년: ${grade}`,
+      `· 희망 상담 방식: ${consultMethod}`,
+      memo.trim() ? `· 문의 내용: ${memo.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     if (!name.trim()) {
       setError('학생 또는 학부모님 성함을 입력해 주세요.');
       return;
@@ -63,13 +96,90 @@ export default function ConsultationForm({
       return;
     }
     if (!agreed) {
-      setError('상담 안내를 위해 개인정보 수집 및 이용에 동의해 주세요.');
+      setError('상담 접수를 위해 개인정보 수집 및 이용에 동의해 주세요.');
       return;
     }
 
     setError('');
-    const code = `진-${String(Math.floor(1000 + Math.random() * 9000))}`;
-    setSubmittedCode(code);
+    setIsSubmitting(true);
+
+    const now = new Date();
+    const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(
+      now.getDate()
+    ).padStart(2, '0')}`;
+    const localCode = `진-${ymd}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+
+    // 오픈채팅방 붙여넣기용 메시지 클립보드 복사
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(buildKakaoSummaryMessage(localCode)).catch(() => {});
+    }
+
+    const endpoint =
+      (import.meta.env.VITE_SHEETS_WEBAPP_URL as string | undefined)?.trim() ||
+      CONTACT_INFO.sheetsWebAppUrl;
+
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          // text/plain으로 전송하여 브라우저 CORS 사전요청(OPTIONS) 차단 방지
+          'Content-Type': 'text/plain;charset=utf-8',
+        },
+        body: JSON.stringify({
+          receiptCode: localCode,
+          name: name.trim(),
+          phone: phone.trim(),
+          grade,
+          consultMethod,
+          memo: memo.trim(),
+          diagnosticType: diagnosticResult?.typeTitle || '-',
+          recommendedTrack: diagnosticResult?.recommendedTrack || selectedTrackLabel || '-',
+        }),
+      });
+
+      let finalCode = localCode;
+      let savedOk = response.ok;
+
+      try {
+        const data = (await response.json()) as { ok?: boolean; receiptCode?: string };
+        if (data && typeof data.ok === 'boolean') {
+          savedOk = data.ok;
+        }
+        if (data?.receiptCode) {
+          finalCode = data.receiptCode;
+        }
+      } catch {
+        // 리다이렉트 또는 불투명 응답 시에도 HTTP 성공이면 저장 완료 처리
+      }
+
+      setSubmittedReceipt({ code: finalCode, savedToSheet: savedOk });
+      window.open(CONTACT_INFO.kakaoOpenChatUrl, '_blank', 'noopener,noreferrer');
+    } catch {
+      // 네트워크 제한 환경에서도 no-cors 백업 전송 시도 후 카카오톡 연결 보장
+      try {
+        await fetch(endpoint, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            receiptCode: localCode,
+            name: name.trim(),
+            phone: phone.trim(),
+            grade,
+            consultMethod,
+            memo: memo.trim(),
+            diagnosticType: diagnosticResult?.typeTitle || '-',
+            recommendedTrack: diagnosticResult?.recommendedTrack || selectedTrackLabel || '-',
+          }),
+        });
+        setSubmittedReceipt({ code: localCode, savedToSheet: true });
+      } catch {
+        setSubmittedReceipt({ code: localCode, savedToSheet: false });
+      }
+      window.open(CONTACT_INFO.kakaoOpenChatUrl, '_blank', 'noopener,noreferrer');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -79,7 +189,7 @@ export default function ConsultationForm({
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* 왼쪽: 브랜드 노랑 배경 로고 + 무료 진단 혜택 안내 */}
+          {/* 왼쪽: 브랜드 노랑 배경 로고 + 상담 안내 */}
           <div className="lg:col-span-5">
             <img
               src="/assets/logo-horizontal-yellow.svg"
@@ -88,29 +198,32 @@ export default function ConsultationForm({
             />
 
             <h2 className="mt-6 text-3xl font-black leading-tight text-brand-ink sm:text-4xl">
-              지금 무료 입학 진단과
+              상담창구에 정보를 남겨주시면
               <br />
-              일대일 상담을 예약하세요.
+              카카오톡 상담실로 연결됩니다.
             </h2>
             <p className="mt-4 text-base font-semibold leading-relaxed text-brand-ink/85">
-              예약을 남겨주시면 담당 연구원이 영업시간 기준 2시간 이내에 직접 연락드려
-              가장 편한 진단 평가 일정을 잡아드립니다.
+              입력하신 상담 정보는 연구소 상담 시스템에 안전하게 접수되며, 즉시 카카오톡 오픈채팅{' '}
+              <strong className="font-black text-brand-crimson">
+                『{CONTACT_INFO.kakaoRoomName}』
+              </strong>
+              이 실행됩니다.
             </p>
 
-            {/* 예약 시 무료 제공 3가지 */}
+            {/* 상담 시 제공 내용 3가지 */}
             <div className="mt-7 space-y-3">
               {[
                 {
-                  title: '6대 영역 정밀 독해력 진단 평가 (무료)',
-                  desc: '어휘·구조 파악·추론·시간 배분 약점을 한눈에 확인',
+                  title: '상담을 통한 개인별 맞춤 학습 계획 수립',
+                  desc: '학생의 현재 국어 고민과 목표에 맞춘 1:1 공부 방향 제시',
                 },
                 {
-                  title: '담당 연구원 일대일 결과 분석 상담 (30분)',
-                  desc: '단순 점수 통보가 아닌 구체적인 오답 습관 처방',
+                  title: '약점 보완 주 1~2회 집중 클리닉 설계',
+                  desc: '문학·비문학·문법 중 부족한 영역을 기초부터 채우는 맞춤 관리',
                 },
                 {
-                  title: '학년별 국어 1등급 학습 로드맵 자료집 증정',
-                  desc: '방문 상담 완료 시 자체 제작 분석 자료집 무료 제공',
+                  title: '자체 제작 「날마다 교재」 · 학교별 기출 안내',
+                  desc: '학년별 일일 교재 구성과 내신·평가원 기출 학습 시스템 직접 확인',
                 },
               ].map((benefit) => (
                 <div
@@ -128,74 +241,113 @@ export default function ConsultationForm({
               ))}
             </div>
 
-            {/* 연구소 운영 안내 */}
-            <div className="mt-7 space-y-2 border-t border-brand-ink/15 pt-5 text-sm font-bold text-brand-ink">
-              <p className="flex items-center gap-2">
-                <Phone className="h-4 w-4 text-brand-crimson" />
-                상담 문의 · 02-0000-0000 (평일·토요일 상담 가능)
-              </p>
-              <p className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-brand-crimson" />
-                운영 시간 · 평일 오후 2시 ~ 밤 10시 / 토요일 오전 10시 ~ 오후 7시
-              </p>
-              <p className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-brand-crimson" />
-                위치 안내 · 진 국어 연구소 본원 (예약 확정 시 상세 약도 문자 발송)
-              </p>
+            {/* 연구소 방문상담 시간 및 오픈채팅 직통 안내 */}
+            <div className="mt-7 rounded-2xl border-2 border-brand-ink bg-white p-5">
+              <div className="space-y-2.5 text-sm font-bold text-brand-ink">
+                <p className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 shrink-0 text-brand-crimson" />
+                  <span>방문상담 가능시간 · {CONTACT_INFO.visitHours}</span>
+                </p>
+                <p className="flex items-center gap-2 tabular-nums">
+                  <Phone className="h-4 w-4 shrink-0 text-brand-crimson" />
+                  <span>
+                    유선 {CONTACT_INFO.inquiryNotice} ·{' '}
+                    <a
+                      href={CONTACT_INFO.phoneHref}
+                      className="underline decoration-brand-crimson underline-offset-4"
+                    >
+                      {CONTACT_INFO.phone}
+                    </a>
+                  </span>
+                </p>
+              </div>
+
+              <a
+                href={CONTACT_INFO.kakaoOpenChatUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-ink px-4 py-3 text-xs font-extrabold text-brand-yellow transition-colors hover:bg-brand-ink-soft sm:text-sm"
+              >
+                <MessageCircle className="h-4 w-4" />
+                {CONTACT_INFO.kakaoRoomName} 오픈채팅 바로 열기
+                <ArrowUpRight className="h-4 w-4" />
+              </a>
             </div>
           </div>
 
-          {/* 오른쪽: 상담 예약 폼 카드 */}
+          {/* 오른쪽: 구글 시트 자동 저장 + 카카오톡 오픈채팅 연결 상담창구 */}
           <div className="lg:col-span-7">
             <div className="rounded-3xl border-2 border-brand-ink bg-white p-6 shadow-editorial sm:p-9">
-              {submittedCode ? (
+              {submittedReceipt ? (
                 <div className="animate-fade-in-up py-6 text-center">
                   <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand-yellow-soft text-brand-crimson">
                     <CheckCircle2 className="h-9 w-9" />
                   </div>
                   <span className="mt-5 inline-block rounded-full bg-brand-ink px-4 py-1 text-xs font-extrabold text-brand-yellow">
-                    예약 접수 번호 · {submittedCode}
+                    접수 번호 · {submittedReceipt.code}
                   </span>
                   <h3 className="mt-4 text-2xl font-black text-brand-ink sm:text-3xl">
-                    {name}님의 무료 진단 상담 예약이
+                    {name}님의 상담 정보가
                     <br />
-                    정상적으로 접수되었습니다.
+                    {submittedReceipt.savedToSheet
+                      ? '정상적으로 저장되었습니다!'
+                      : '정리되었습니다!'}
                   </h3>
                   <p className="mt-3 text-sm leading-relaxed text-brand-muted sm:text-base">
-                    입력하신 연락처(<strong className="text-brand-ink">{phone}</strong>)로 담당 연구원이
-                    빠르게 연락드려 <strong className="text-brand-ink">{consultMethod}</strong> 일정을
-                    확정해 드리겠습니다.
+                    신청 내용이 클립보드에도 복사되었습니다. 카카오톡 창이 자동으로 열리지 않았다면 아래
+                    버튼을 눌러 <strong className="text-brand-ink">『{CONTACT_INFO.kakaoRoomName}』</strong>
+                    로 입장해 주세요.
                   </p>
 
                   <div className="mx-auto mt-6 max-w-md rounded-2xl border border-brand-line bg-brand-paper p-4 text-left text-sm">
-                    <p className="font-bold text-brand-ink">접수 요약</p>
+                    <p className="font-bold text-brand-ink">저장된 상담 정보 요약</p>
                     <ul className="mt-2 space-y-1 text-xs text-brand-ink-soft sm:text-sm">
+                      <li>· 성함 / 연락처: {name} ({phone})</li>
                       <li>· 학생 학년: {grade}</li>
-                      <li>· 희망 방식: {consultMethod}</li>
-                      {memo && <li>· 상담 메모: {memo}</li>}
+                      <li>· 희망 상담 방식: {consultMethod}</li>
+                      {memo && <li>· 문의 내용: {memo}</li>}
                     </ul>
+                  </div>
+
+                  <div className="mx-auto mt-6 max-w-md space-y-2.5">
+                    <a
+                      href={CONTACT_INFO.kakaoOpenChatUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-crimson px-6 py-4 text-base font-black text-white shadow-cta transition-all hover:bg-brand-crimson-hover"
+                    >
+                      <MessageCircle className="h-5 w-5 text-brand-yellow" />
+                      {CONTACT_INFO.kakaoRoomName} 카카오톡 오픈채팅 시작하기
+                      <ArrowUpRight className="h-5 w-5" />
+                    </a>
+                    <p className="text-xs font-semibold text-brand-muted">
+                      링크를 선택하면 카카오톡이 실행됩니다.
+                    </p>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => {
-                      setSubmittedCode(null);
+                      setSubmittedReceipt(null);
                       setName('');
                       setPhone('');
                       setMemo('');
                     }}
-                    className="mt-7 inline-flex items-center justify-center rounded-xl border border-brand-line bg-white px-6 py-3 text-sm font-bold text-brand-ink hover:bg-brand-paper"
+                    className="mt-5 inline-flex items-center justify-center rounded-xl border border-brand-line bg-white px-5 py-2.5 text-xs font-bold text-brand-muted hover:bg-brand-paper hover:text-brand-ink"
                   >
-                    추가 예약 작성하기
+                    새로운 상담 신청 작성하기
                   </button>
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} noValidate className="space-y-5">
                   <div className="flex items-center justify-between border-b border-brand-line pb-4">
                     <div>
-                      <p className="text-xs font-extrabold text-brand-crimson">1분 간편 신청</p>
-                      <h3 className="mt-0.5 text-xl font-black text-brand-ink sm:text-2xl">
-                        무료 입학 진단 · 상담 예약서
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-yellow px-3 py-1 text-xs font-black text-brand-ink">
+                        <MessageCircle className="h-3.5 w-3.5 text-brand-crimson" />
+                        진국어연구소 공식 상담창구
+                      </span>
+                      <h3 className="mt-2 text-xl font-black text-brand-ink sm:text-2xl">
+                        맞춤 상담예약 신청서
                       </h3>
                     </div>
                     <img
@@ -211,7 +363,7 @@ export default function ConsultationForm({
                       <Sparkles className="mt-0.5 h-4 w-4 shrink-0" />
                       <span>
                         30초 자가진단 결과(<strong>{diagnosticResult.typeTitle}</strong>)가 자동으로
-                        반영되었습니다.
+                        연동되었습니다.
                       </span>
                     </div>
                   )}
@@ -226,8 +378,9 @@ export default function ConsultationForm({
                         type="text"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        placeholder="예: 김진국 (고1 학부모)"
-                        className="mt-2 w-full rounded-xl border border-brand-line bg-brand-paper px-4 py-3.5 text-sm font-medium text-brand-ink placeholder:text-brand-muted/70 focus:border-brand-crimson focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-crimson/15"
+                        placeholder="예: 김진국 (중3 학부모)"
+                        disabled={isSubmitting}
+                        className="mt-2 w-full rounded-xl border border-brand-line bg-brand-paper px-4 py-3.5 text-sm font-medium text-brand-ink placeholder:text-brand-muted/70 focus:border-brand-crimson focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-crimson/15 disabled:opacity-60"
                       />
                     </div>
 
@@ -242,7 +395,8 @@ export default function ConsultationForm({
                         value={phone}
                         onChange={(e) => setPhone(formatPhone(e.target.value))}
                         placeholder="010-0000-0000"
-                        className="mt-2 w-full rounded-xl border border-brand-line bg-brand-paper px-4 py-3.5 text-sm font-medium text-brand-ink tabular-nums placeholder:text-brand-muted/70 focus:border-brand-crimson focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-crimson/15"
+                        disabled={isSubmitting}
+                        className="mt-2 w-full rounded-xl border border-brand-line bg-brand-paper px-4 py-3.5 text-sm font-medium text-brand-ink tabular-nums placeholder:text-brand-muted/70 focus:border-brand-crimson focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-crimson/15 disabled:opacity-60"
                       />
                     </div>
                   </div>
@@ -250,13 +404,14 @@ export default function ConsultationForm({
                   {/* 학년 선택 버튼 */}
                   <div>
                     <span className="block text-sm font-extrabold text-brand-ink">
-                      현재 학년 <span className="text-brand-crimson">*</span>
+                      학생 학년 <span className="text-brand-crimson">*</span>
                     </span>
                     <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {GRADE_OPTIONS.map((option) => (
                         <button
                           key={option}
                           type="button"
+                          disabled={isSubmitting}
                           onClick={() => setGrade(option)}
                           className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-all sm:text-sm ${
                             grade === option
@@ -278,6 +433,7 @@ export default function ConsultationForm({
                         <button
                           key={method}
                           type="button"
+                          disabled={isSubmitting}
                           onClick={() => setConsultMethod(method)}
                           className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-all ${
                             consultMethod === method
@@ -300,9 +456,10 @@ export default function ConsultationForm({
                       id="consult-memo"
                       rows={3}
                       value={memo}
+                      disabled={isSubmitting}
                       onChange={(e) => setMemo(e.target.value)}
-                      placeholder="예: 최근 모의고사에서 비문학 시간이 많이 부족합니다. 주말 반 시간표가 궁금해요."
-                      className="mt-2 w-full resize-none rounded-xl border border-brand-line bg-brand-paper px-4 py-3 text-sm font-medium text-brand-ink placeholder:text-brand-muted/70 focus:border-brand-crimson focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-crimson/15"
+                      placeholder="예: 중등 날마다 교재 수업 방식이나 방문상담 가능한 요일이 궁금합니다."
+                      className="mt-2 w-full resize-none rounded-xl border border-brand-line bg-brand-paper px-4 py-3 text-sm font-medium text-brand-ink placeholder:text-brand-muted/70 focus:border-brand-crimson focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-crimson/15 disabled:opacity-60"
                     />
                   </div>
 
@@ -311,12 +468,13 @@ export default function ConsultationForm({
                     <input
                       type="checkbox"
                       checked={agreed}
+                      disabled={isSubmitting}
                       onChange={(e) => setAgreed(e.target.checked)}
                       className="mt-0.5 h-4 w-4 rounded border-brand-line accent-brand-crimson"
                     />
                     <span>
-                      무료 진단 평가 및 입학 상담 안내를 위한 개인정보(성함, 연락처, 학년) 수집·이용에
-                      동의합니다. (상담 목적 외 절대 사용하지 않습니다.)
+                      맞춤 학습 상담 접수를 위한 개인정보(성함, 연락처, 학년) 수집·이용에 동의합니다.
+                      (상담 안내 목적 외 절대 사용하지 않습니다.)
                     </span>
                   </label>
 
@@ -328,14 +486,26 @@ export default function ConsultationForm({
 
                   <button
                     type="submit"
-                    className="w-full rounded-2xl bg-brand-crimson py-4 text-base font-black text-white shadow-cta transition-all hover:bg-brand-crimson-hover active:scale-[0.99] sm:text-lg"
+                    disabled={isSubmitting}
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-crimson px-6 py-4 text-base font-black text-white shadow-cta transition-all hover:bg-brand-crimson-hover active:scale-[0.99] disabled:cursor-wait disabled:opacity-80 sm:text-lg"
                   >
-                    무료 국어 진단 · 일대일 상담 예약 완료하기
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="h-5 w-5 animate-spin text-brand-yellow" />
+                        상담 정보를 저장하고 있습니다...
+                      </>
+                    ) : (
+                      <>
+                        <MessageCircle className="h-5 w-5 text-brand-yellow" />
+                        상담 신청 접수 및 카카오톡 상담실 연결하기
+                        <ArrowUpRight className="h-5 w-5" />
+                      </>
+                    )}
                   </button>
 
                   <p className="flex items-center justify-center gap-1.5 text-center text-xs font-semibold text-brand-muted">
-                    <ShieldCheck className="h-4 w-4 text-brand-crimson" />
-                    무분별한 홍보 연락 없이, 요청하신 진단 상담 일정 안내만 드립니다.
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-brand-crimson" />
+                    신청 시 정보가 자동 접수되며 카카오톡 『{CONTACT_INFO.kakaoRoomName}』이 실행됩니다.
                   </p>
                 </form>
               )}
